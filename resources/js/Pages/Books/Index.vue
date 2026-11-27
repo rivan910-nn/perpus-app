@@ -33,6 +33,11 @@ function hapus(id) {
         <div v-if="$page.props.flash.success">
             {{ $page.props.flash.success }}
         </div>
+
+        <div v-if="$page.props.flash.error">
+            {{ $page.props.flash.error }}
+        </div>
+
         <!-- Link menuju form tambah buku, akan diarahkan ke Books/Create.vue (Langkah 7) -->
         <Link href="/books/create">+ Tambah Buku</Link>
 

@@ -12,11 +12,10 @@ class BookController extends Controller
      */
     public function index(Request $request)
     {
-         $books = Book::when($request->search, function ($query, $search) { 
-            // Blok ini HANYA dijalankan apabila $request->search tidak kosong 
-            // where(...)->orWhere(...) berarti: cocok di judul ATAU cocok di pengarang 
+        $books = Book::when($request->search, function ($query, $search) {  
             $query->where('judul', 'like', "%{$search}%") 
-                ->orWhere('pengarang', 'like', "%{$search}%"); 
+                ->orWhere('pengarang', 'like', "%{$search}%")
+                ->orWhere('kode_buku', 'like', "%{$search}%");
         })->latest()->paginate(10)->withQueryString();
 
 
