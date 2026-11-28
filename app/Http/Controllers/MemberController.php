@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Member;
+use App\Models\Member; 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -13,7 +13,6 @@ class MemberController extends Controller
      */
     public function index(Request $request)
     {
-        // Mengambil data anggota; jika ada kata kunci, filter berdasarkan nama ATAU NIS/NIM 
         $members = Member::when($request->search, function ($query, $search) { 
             $query->where('nama', 'like', "%{$search}%") 
                 ->orWhere('nis_nim', 'like', "%{$search}%"); 
@@ -22,7 +21,7 @@ class MemberController extends Controller
         return inertia('Members/Index', [ 
             'members' => $members, 
             'search' => $request->search, 
-        ]); 
+        ]);
     }
 
     /**
@@ -30,7 +29,7 @@ class MemberController extends Controller
      */
     public function create()
     {
-        return inertia('Members/Create');
+         return inertia('Members/Create');
     }
 
     /**
@@ -38,7 +37,6 @@ class MemberController extends Controller
      */
     public function store(Request $request)
     {
-        // 1. Validasi data teks dan berkas foto 
         $validated = $request->validate([ 
             'nama' => 'required|max:255', 
             'nis_nim' => 'required|max:50|unique:members', 
@@ -82,7 +80,7 @@ class MemberController extends Controller
      * Update the specified resource in storage.
      */
     public function update(Request $request, Member $member)
-    { 
+    {
         $validated = $request->validate([ 
             'nama' => 'required|max:255', 
             'nis_nim' => 'required|max:50|unique:members,nis_nim,' . $member->id, 
@@ -105,7 +103,8 @@ class MemberController extends Controller
     
         $member->update($validated); 
     
-        return redirect()->route('members.index')->with('success', 'Anggota berhasil diperbarui');
+        return redirect()->route('members.index')->with('success', 'Anggota berhasil 
+    diperbarui'); 
     }
 
     /**
@@ -120,5 +119,5 @@ class MemberController extends Controller
         $member->delete(); 
     
         return redirect()->route('members.index')->with('success', 'Anggota berhasil dihapus');
-        }
+    }
 }

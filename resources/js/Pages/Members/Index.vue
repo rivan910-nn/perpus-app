@@ -55,8 +55,7 @@ function hapus(id) {
                 <tbody>
                     <tr v-for="member in members.data" :key="member.id">
                         <td class="border px-3 py-2">
-                            <!-- Foto hanya ditampilkan jika kolom foto terisi; alamatnya 
-diawali /storage/ (hasil storage:link) -->
+                            <!-- Foto hanya ditampilkan jika kolom foto terisi; alamatnya diawali /storage/ (hasil storage:link) -->
                             <img
                                 v-if="member.foto"
                                 :src="`/storage/${member.foto}`"

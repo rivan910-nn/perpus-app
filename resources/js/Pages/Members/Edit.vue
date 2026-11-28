@@ -25,9 +25,9 @@ function pilihFoto(event) {
 }
 
 function submit() {
-    form.post(route("members.update", props.member.id), {
-        forceFormData: true,
-    });
+    // Dikirim dengan POST (bukan PUT) karena PHP tidak bisa membaca berkas dari permintaan PUT;
+    // Laravel membaca _method: 'put' lalu meneruskannya ke method update()
+    form.post(route("members.update", props.member.id));
 }
 </script>
 
