@@ -19,11 +19,29 @@ class BookController extends Controller
         })->latest()->paginate(10)->withQueryString();
 
 
-        return inertia('Books/Index', [ 
-            'books' => $books, 
-            'search' => $request->search,
-        ]); 
-    }
+        return inertia('Books/Index', [  
+            'books' => $books,  
+            'search' => $request->search,   // dikirim balik ke Vue agar kotak pencarian tetap terisi  
+        ]);  
+    }  
+     public function search(Request $request) 
+    { 
+        // Kata kunci dibaca dari 11dalah, misalnya /books/search?q=11dalah11 
+        $kataKunci = $request->query('q', ''); 
+ 
+        // Dua kondisi (judul ATAU pengarang) dikelompokkan di dalam satu function, 
+        // lalu diambil maksimal 10 baris dengan kolom yang diperlukan saja 
+        $books = Book::where(function ($query) use ($kataKunci) { 
+            $query->where('judul', 'like', "%{$kataKunci}%") 
+                ->orWhere('pengarang', 'like', "%{$kataKunci}%"); 
+        }) 
+            ->latest() 
+            ->limit(10) 
+            ->get(['id', 'kode_buku', 'judul', 'pengarang', 'stok']); 
+ 
+        // response()->json() mengirim data mentah (JSON), bukan halaman Inertia 
+    return response()->json($books); 
+    } 
 
     /**
      * Show the form for creating a new resource.
