@@ -1,11 +1,54 @@
 <script setup>
+// ref = membuat 18able18i18 "reaktif": jika nilainya berubah, tampilan ikut
+// berubah
+import { ref } from "vue";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue";
-import { Link } from "@inertiajs/vue3";
-// 'loans' diterima dari LoanController@index, berisi data peminjaman
-// beserta anggota (loan.member) dan buku (loan.book) yang terkait
+// Link = tautan Inertia (tanpa reload halaman)
+// router = alat untuk mengirim permintaan dari kode JavaScript
+import { Link, router } from "@inertiajs/vue3";
+
+// 'loans' diterima dari LoanController@index (peminjaman + anggota + buku)
 defineProps({
     loans: Object,
 });
+
+// true selama permintaan pengembalian sedang dikirim. Dipakai untuk
+// menonaktifkan tombol agar tidak tertekan dua kali.
+const memproses = ref(false);
+
+// Mengubah angka 5000 menjadi teks "Rp5.000"
+function formatRupiah(angka) {
+    // Number() memastikan nilainya angka. toLocaleString('id-ID') memberi
+    // titik pemisah ribuan sesuai kebiasaan Indonesia.
+    return "Rp" + Number(angka).toLocaleString("id-ID");
+}
+
+// Dipanggil saat tombol "Kembalikan" ditekan.
+// Parameter 'loan' 18able18 satu baris peminjaman.
+function kembalikan(loan) {
+    // confirm() menampilkan kotak Ya/Batal. Jika Batal, hentikan fungsi.
+    if (!confirm('Proses pengembalian buku "' + loan.book.judul + '"?')) {
+        return;
+    }
+    // Kirim permintaan PATCH ke route loans.kembalikan, dengan id peminjaman.
+    // Argumen kedua {} 19able19 data yang dikirim (kosong, kita hanya butuh id).
+    router.patch(
+        route("loans.kembalikan", loan.id),
+        {},
+        {
+            // Posisi scroll halaman tidak 19able19i ke atas setelah selesai
+            preserveScroll: true,
+            // Saat permintaan mulai dikirim, nonaktifkan tombol
+            onStart: () => {
+                memproses.value = true;
+            },
+            // Saat selesai (berhasil maupun gagal), aktifkan 19able19i tombol
+            onFinish: () => {
+                memproses.value = false;
+            },
+        },
+    );
+}
 </script>
 
 <template>
@@ -13,13 +56,19 @@ defineProps({
         <div class="p-4">
             <h1 class="text-xl font-bold">Data Peminjaman</h1>
 
-            <!-- Flash message: pesan sukses dari session -->
+            <!-- <!—Pesan sukses dari session (dikirim oleh 
+                 back()->with('success', …) di controller) →  -->
             <div v-if="$page.props.flash.success" class="my-2 text-green-700">
                 {{ $page.props.flash.success }}
             </div>
 
+            <!-- <!—Pesan error dari back()->withErrors(['loan' => …]) →  -->
+            <div v-if="$page.props.errors.loan" class="my-2 text-red-600">
+                {{ $page.props.errors.loan }}
+            </div>
+
             <div class="my-3">
-                <!-- Link menuju form peminjaman, diarahkan ke Loans/Create.vue -->
+                <!-- <!—Link menuju form peminjaman (Loans/Create.vue) →  -->
                 <Link href="/loans/create">+ Pinjam Buku</Link>
             </div>
 
@@ -30,25 +79,42 @@ defineProps({
                         <th class="border px-3 py-2">Buku</th>
                         <th class="border px-3 py-2">Tanggal Pinjam</th>
                         <th class="border px-3 py-2">Jatuh Tempo</th>
+                        <!-- <!—Kolom baru: tanggal buku benar-benar 19able19i →  -->
+                        <th class="border px-3 py-2">Tanggal Kembali</th>
                         <th class="border px-3 py-2">Status</th>
+                        <!-- <!—Kolom baru: denda keterlambatan →  -->
+                        <th class="border px-3 py-2">Denda</th>
+                        <!-- <!—Kolom baru: tombol untuk memproses pengembalian →  -->
+                        <th class="border px-3 py-2">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <!-- loans.data berisi daftar peminjaman untuk halaman ini -->
+                    <!-- <!—Satu baris untuk setiap peminjaman pada halaman ini →  -->
                     <tr v-for="loan in loans.data" :key="loan.id">
-                        <!-- loan.member.nama dan loan.book.judul tersedia karena -->
-                        <!-- LoanController memanggil with(['member', 'book']) -->
-                        <td class="border px-3 py-2">{{ loan.member.nama }}</td>
-                        <td class="border px-3 py-2">{{ loan.book.judul }}</td>
+                        <!-- <!—loan.member dan loan.book tersedia karena 
+                             with() di controller →  -->
                         <td class="border px-3 py-2">
+                            {{ loan.member.nama }}
+                        </td>
+                        <td class="border px-3 py-2">
+                            {{ loan.book.judul }}
+                        </td>
+                        <!-- <!—whitespace-nowrap = tanggal tidak dipecah 
+                             menjadi dua baris →  -->
+                        <td class="border whitespace-nowrap px-3 py-2">
                             {{ loan.tanggal_pinjam }}
                         </td>
-                        <td class="border px-3 py-2">
+                        <td class="border whitespace-nowrap px-3 py-2">
                             {{ loan.tanggal_kembali_rencana }}
                         </td>
+                        <!-- <!—Jika tanggal_kembali masih kosong (null), 
+                             tampilkan tanda "-" →  -->
+                        <td class="border whitespace-nowrap px-3 py-2">
+                            {{ loan.tanggal_kembali || "-" }}
+                        </td>
                         <td class="border px-3 py-2">
-                            <!-- Warna status: kuning jika masih dipinjam, hijau jika sudah 
-kembali -->
+                            <!-- <!—Kuning jika masih dipinjam, hijau jika 
+                                 sudah dikembalikan →  -->
                             <span
                                 :class="
                                     loan.status === 'dipinjam'
@@ -59,16 +125,50 @@ kembali -->
                                 {{ loan.status }}
                             </span>
                         </td>
+                        <td class="border px-3 py-2">
+                            <!-- <!—Kasus 1: sudah dikembalikan, tampilkan denda 
+                                 yang tersimpan di database →  -->
+                            <span v-if="loan.status === 'dikembalikan'">
+                                {{ formatRupiah(loan.denda) }}
+                            </span>
+                            <!-- <!—Kasus 2: masih dipinjam dan sudah lewat 
+                                 jatuh tempo →  -->
+                            <span
+                                v-else-if="loan.hari_terlambat > 0"
+                                class="text-red-600"
+                            >
+                                Terlambat {{ loan.hari_terlambat }} hari ({{
+                                    formatRupiah(loan.perkiraan_denda)
+                                }})
+                            </span>
+                            <!-- <!—Kasus 3: masih dipinjam, belum terlambat →  -->
+                            <span v-else>-</span>
+                        </td>
+                        <td class="border px-3 py-2">
+                            <!-- <!—Tombol hanya muncul untuk peminjaman yang 
+                                 belum dikembalikan →  -->
+                            <button
+                                v-if="loan.status === 'dipinjam'"
+                                type="button"
+                                :disabled="memproses"
+                                class="text-blue-700 underline"
+                                @click="kembalikan(loan)"
+                            >
+                                Kembalikan
+                            </button>
+                            <span v-else>-</span>
+                        </td>
                     </tr>
-                    <!-- Pesan jika belum ada data peminjaman -->
+                    <!-- <!—Pesan jika belum ada data (colspan = jumlah kolom) →  -->
                     <tr v-if="loans.data.length === 0">
-                        <td colspan="5" class="border px-3 py-2">
+                        <td colspan="8" class="border px-3 py-2">
                             Belum ada data peminjaman.
                         </td>
                     </tr>
                 </tbody>
             </table>
-            <!-- Tautan paginasi, pola yang sama dengan halaman Buku dan Anggota -->
+
+            <!-- <!—Tautan paginasi, pola sama dengan halaman Buku dan Anggota →  -->
             <div class="mt-3 flex gap-3">
                 <template v-for="link in loans.links" :key="link.label">
                     <Link

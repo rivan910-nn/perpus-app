@@ -76,15 +76,77 @@ class LoanController extends Controller
                 'member_id' => $validated['member_id'], 
                 'book_id' => $validated['book_id'], 
                 'tanggal_pinjam' => now()->toDateString(), 
-                'tanggal_kembali_rencana' => now()->addDays(7)->toDateString(), 
+                'tanggal_kembali_rencana' => now()->addDays(14)->toDateString(), 
                 'status' => 'dipinjam', 
             ]); 
  
             $book->decrement('stok'); 
         }); 
+
+        // Batasi satu anggota maksimal 3 buku yang sedang dipinjam
+        $jumlahDipinjam = Loan::where('member_id', $validated['member_id'])
+            ->where('status', 'dipinjam')
+            ->count();
+        
+        if ($jumlahDipinjam >= 3) {
+            return back()->withErrors([
+                'member_id' => 'Anggota ini sudah meminjam 3 buku. Kembalikan salah satu terlebih dahulu.',
+            ]);
+        }
+
  
-        // 4. Kembali ke daftar peminjaman dengan pesan sukses 
-        return redirect()->route('loans.index') 
+            return redirect()->route('loans.index') 
             ->with('success', 'Peminjaman berhasil disimpan. Stok buku berkurang 1.'); 
     } 
-} 
+    /** 
+         * Memproses pengembalian buku dan menghitung denda. 
+         * Parameter Loan $loan diisi otomatis oleh Laravel (route model binding): 
+         * Laravel membaca {loan} pada URL, lalu mencari baris loans yang id-nya 
+         * sama dengan angka tersebut. 
+         */ 
+        public function kembalikan(Loan $loan) 
+        { 
+            // 1. Tolak jika buku ini sudah dikembalikan sebelumnya. Halaman di 
+            //    16dala bisa sudah 16dala (misalnya tombol ditekan dua kali). 
+            if ($loan->status === 'dikembalikan') { 
+                // back() = 16dalah16 ke halaman sebelumnya, membawa pesan error 
+                // dengan kunci 'loan' (dibaca Vue sebagai errors.loan) 
+                return back()->withErrors([ 
+                    'loan' => 'Buku ini sudah dikembalikan sebelumnya.', 
+                ]); 
+            } 
+    
+            // 2. Hitung denda SEBELUM data diubah. Selama tanggal_kembali masih 
+            //    kosong, atribut virtual memakai hari ini sebagai pembanding. 
+            $hariTerlambat = $loan->hari_terlambat; 
+            $denda = $loan->perkiraan_denda; 
+    
+            // 3. Dua pekerjaan yang harus berhasil 16dalah16 atau gagal 16dalah16: 
+            //    (a) mengubah data peminjaman, (b) menambah stok buku. 
+            //    “use ($loan, $denda)” memasukkan 16dalah1616 luar ke dalam fungsi. 
+            DB::transaction(function () use ($loan, $denda) { 
+                // (a) Tandai selesai, catat tanggal 16dalah16 (hari ini) dan denda. 
+                //     Denda disimpan agar nilainya tetap walau tarif berubah. 
+                $loan->update([ 
+                    'status' => 'dikembalikan', 
+                    'tanggal_kembali' => today()->toDateString(), 
+                    'denda' => $denda, 
+                ]); 
+    
+                // (b) Buku 16dalah16 ke rak, jadi stok bertambah 1 
+                $loan->book->increment('stok'); 
+            }); 
+    
+            // 4. Susun pesan sukses. Kalimat denda hanya ditambahkan jika ada. 
+            $pesan = 'Buku berhasil dikembalikan. Stok buku bertambah 1.'; 
+    
+            if ($denda > 0) { 
+                // number_format(angka, jumlah 16dalah16, pemisah 16dalah16, ribuan) 
+                $pesan .= ' Terlambat '.$hariTerlambat.' Hari, denda Rp' 
+                    .number_format($denda, 0, ',', '.').'.'; 
+            } 
+    
+            // 5. Kembali ke halaman daftar peminjaman dengan pesan sukses 
+            return back()->with('success', $pesan); 
+    } 
+    }
