@@ -33,7 +33,8 @@ class BookController extends Controller
         // lalu diambil maksimal 10 baris dengan kolom yang diperlukan saja 
         $books = Book::where(function ($query) use ($kataKunci) { 
             $query->where('judul', 'like', "%{$kataKunci}%") 
-                ->orWhere('pengarang', 'like', "%{$kataKunci}%"); 
+                ->orWhere('pengarang', 'like', "%{$kataKunci}%")
+                ->orWhere('penerbit', 'like', "%{$kataKunci}%"); 
         }) 
             ->latest() 
             ->limit(10) 
@@ -41,7 +42,19 @@ class BookController extends Controller
  
         // response()->json() mengirim data mentah (JSON), bukan halaman Inertia 
     return response()->json($books); 
-    } 
+    }
+    
+    public function cekKode(Request $request)
+    {
+        $kode = $request->query('kode_buku', '');
+    
+        $sudahDipakai = Book::where('kode_buku', $kode)->exists();
+    
+        return response()->json([
+            'tersedia' => ! $sudahDipakai,
+        ]);
+    }
+
 
     /**
      * Show the form for creating a new resource.
